@@ -382,7 +382,17 @@ export interface Overview {
   by_question: (StatusBucket & { question_id: UUID; question: string })[];
   holdout: {
     pooled: HoldoutReport | null;
-    by_question: { question_id: UUID; question: string; evaluation_run_id: UUID; evaluated: number; covered: number; coverage: number | null; accuracy: number | null; macro_f1: number | null }[];
+    by_question: {
+      question_id: UUID;
+      question: string;
+      evaluation_run_id: UUID;
+      evaluated: number;
+      covered: number;
+      coverage: number | null;
+      accuracy: number | null;
+      macro_f1: number | null;
+      audit: null | { sample_size: number; labelled: number | null; accuracy_all: number | null; accuracy_all_ci95: [number, number] | null };
+    }[];
   };
   agreement: {
     annotators: { user_id: UUID; username: string; labels: number }[];

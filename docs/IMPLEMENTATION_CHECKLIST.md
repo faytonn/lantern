@@ -47,17 +47,18 @@
 - ✅ Automatic re-evaluation after annotation, de-duplicated per question
 - ✅ Leave-one-out or seeded split holdout: accuracy, precision, recall, F1, coverage, calibration
 - ✅ Active-learning review queue (uncertainty, conflict, outlier, density) with reasons
+- ✅ Random audit samples: unbiased accuracy on unlabelled answers with 95% Wilson intervals (sample hidden from the references)
 
 ## Phase 6: Research and production readiness
 - ✅ Multilingual questions; TRANSLATION / INSPIRED / INDEPENDENT relations; groups; cross-language maps only with multilingual models
 - ✅ Evaluation dashboard: totals, per question / language / source / model, confidence distribution, holdout, agreement (Cohen's, Fleiss' kappa), annotation effort
 - ✅ System scores with validation level and bounds (score per answer-generating system)
 - ✅ CSV / JSON exports (dataset, annotations, evaluation); audit log
-- ✅ Backend tests (55, real Postgres + pgvector) and frontend tests; GitHub Actions CI (lint, tests, real-model test, build, Docker build)
+- ✅ Backend tests (56, real Postgres + pgvector) and frontend tests; GitHub Actions CI (lint, tests, real-model test, build, Docker build)
 - ✅ README, architecture, API docs, screenshots
 
 ## Not done / ideas
 - ⬜ Saving the fitted UMAP model to place new answers with `transform()` (neighbour interpolation is used instead; it works for every algorithm)
 - ⬜ WebGL rendering for datasets far above 50k answers
-- ⬜ Simulation script comparing cluster-based vs sequential annotation on the synthetic truth
+- ✅ Simulation comparing sequential, random, active and cluster-based annotation (`backend/scripts/simulate_annotation.py`, results in `docs/experiments/`)
 - ⬜ Real-time collaboration (several annotators see each other's labels live; today they refresh within seconds via polling)

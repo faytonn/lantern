@@ -10,12 +10,12 @@ import numpy as np
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models import Answer, EvaluationResult, EvaluationRun
+from app.models import Answer, AuditSample, EvaluationResult, EvaluationRun
 from app.models.enums import AnnotationLabel, AnnotationOrigin, JobStatus, ValidationStatus
 from app.services.annotations.service import annotations_by_answer, consensus_from_labels
 from app.services.embeddings.service import load_matrix
 from app.services.evaluation import knn
-from app.services.evaluation.metrics import binary_report, calibration
+from app.services.evaluation.metrics import binary_report, calibration, wilson_interval
 
 ProgressFn = Callable[[float, str], None]
 
@@ -67,6 +67,7 @@ def run_evaluation(session: Session, run: EvaluationRun, progress: ProgressFn | 
     covered = [(p.confidence, p.label == t) for p, t in zip(holdout_preds, y_true, strict=True) if p.label]
     report["calibration"] = calibration([c for c, _ in covered], [ok for _, ok in covered])
     report["holdout_method"] = holdout_desc
+    audit = _audit_report(session, run, data, labels, ref_rows, ref_labels, params)
 
     # ---------------------------------------------------------------- persist results
     session.execute(delete(EvaluationResult).where(EvaluationResult.evaluation_run_id == run.id))
@@ -120,6 +121,7 @@ def run_evaluation(session: Session, run: EvaluationRun, progress: ProgressFn | 
         "predicted_bad": sum(1 for r in rows if r["validation_status"] == ValidationStatus.PREDICTED and r["predicted_label"] == AnnotationLabel.BAD),
         "confidence_histogram": {"bins": [round(x, 1) for x in np.linspace(0, 1, 11).tolist()], "counts": histogram.tolist()},
         "holdout": report,
+        "audit": audit,
         "excluded_from_holdout": int(len(ref_rows) - manual[ref_rows].sum()),
     }
     run.metrics = metrics
@@ -128,6 +130,43 @@ def run_evaluation(session: Session, run: EvaluationRun, progress: ProgressFn | 
     if progress:
         progress(1.0, "Evaluation complete")
     return metrics
+
+
+def _audit_report(session: Session, run: EvaluationRun, data, labels, ref_rows, ref_labels, params) -> dict | None:
+    """Score the latest random audit sample with the WHOLE sample hidden from the references.
+
+    Only audit answers that now carry a human OK/BAD consensus count. Because the sample was drawn uniformly from
+    answers that were unlabelled at the time, this estimates accuracy on the unlabelled population without the
+    selection bias of leave-one-out on hand-picked labels.
+    """
+    sample = session.scalars(
+        select(AuditSample).where(AuditSample.question_id == run.question_id).order_by(AuditSample.created_at.desc()).limit(1)
+    ).first()
+    if sample is None:
+        return None
+    index = data.index_of()
+    rows = [index[uuid.UUID(a)] for a in sample.answer_ids if uuid.UUID(a) in index]
+    audit_set = set(rows)
+    labelled = np.array([r for r in rows if labels[r] is not None], dtype=int)
+    keep = np.array([r not in audit_set for r in ref_rows], dtype=bool)
+    preds = knn.predict(data.matrix, labelled, ref_rows[keep], ref_labels[keep], params, exclude_self=True) if len(labelled) else []
+    y_true = [str(labels[r]) for r in labelled]
+    y_pred = [p.label for p in preds]
+    report = binary_report(y_true, y_pred)
+    correct = report["confusion"]["tp"] + report["confusion"]["tn"]
+    report.update(
+        {
+            "audit_sample_id": str(sample.id),
+            "sample_size": len(sample.answer_ids),
+            "population": sample.population,
+            "labelled": len(labelled),
+            "accuracy_ci95": wilson_interval(correct, report["covered"]),
+            "accuracy_all_ci95": wilson_interval(correct, report["evaluated"]),
+            "method": f"random sample of {len(sample.answer_ids)} answers unlabelled when drawn (seed {sample.seed}); "
+            "the whole sample is hidden from the references",
+        }
+    )
+    return report
 
 
 def latest_run(session: Session, question_id: uuid.UUID, embedding_model: str | None = None) -> EvaluationRun | None:

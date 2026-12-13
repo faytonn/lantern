@@ -17,6 +17,7 @@ Lantern helps researchers and evaluators judge thousands of free-text answers at
 - **Predict** labels for unannotated answers with a weighted k-nearest-neighbour vote over human-labelled answers. The vote runs on the original embeddings and reports a smoothed confidence. Low-confidence and conflicting cases are reported as uncertain. Predictions are never stored as human labels.
 - **Measure** with leave-one-out holdout accuracy, precision, recall, F1, coverage and calibration. Agreement uses Cohen's and Fleiss' kappa. There are per-language, per-model and per-question breakdowns. Every number is computed from your data and states its denominator.
 - **Score systems.** Each answer-generating system (an LLM, a RAG pipeline, …) gets a score plus a *validation level*: how much of that score rests on human-confirmed labels rather than similarity estimates. Scores recalculate as annotators label more.
+- **Audit honestly.** Draw a random sample of unlabelled answers and label it. Lantern scores the predictions on it with the whole sample hidden from the model and reports a 95% confidence interval. Leave-one-out on labels you picked yourself is optimistic; on the demo it said 100% while the random audit said 75% (60–86%).
 - **Review queue** (active learning): it ranks the answers whose label would teach the model the most (uncertain, conflicting, outliers, dense unlabelled regions).
 - **Multilingual**: questions can be linked as TRANSLATION or INSPIRED. With a multilingual model, related questions in several languages share one map. Lantern refuses to mix languages in an English-only embedding space.
 - **Export** the dataset, annotations and evaluation results as CSV or JSON. An audit log records every change.
@@ -146,6 +147,7 @@ All backend settings are environment variables prefixed `LANTERN_`; see [.env.ex
 - [docs/architecture.md](docs/architecture.md): components, job queue, data model, label semantics, prediction and review-queue formulas
 - [docs/api.md](docs/api.md): REST API overview; the full schema is served at `/api/openapi.json`
 - [docs/IMPLEMENTATION_CHECKLIST.md](docs/IMPLEMENTATION_CHECKLIST.md): what is implemented and verified
+- [docs/experiments/annotation-strategies.md](docs/experiments/annotation-strategies.md): simulated comparison of sequential, random, active and cluster-based annotation on the demo (`backend/scripts/simulate_annotation.py`)
 
 ## Limitations
 

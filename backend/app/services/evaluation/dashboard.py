@@ -158,7 +158,16 @@ def overview(session: Session, project_id: uuid.UUID, question_ids: list[uuid.UU
         if not run:
             continue
         h = run.metrics.get("holdout", {})
-        holdout_by_question.append({"question_id": str(q.id), "question": q.text, "evaluation_run_id": str(run.id), **{k: h.get(k) for k in ("evaluated", "covered", "coverage", "accuracy", "macro_f1")}})
+        a = run.metrics.get("audit") or {}
+        holdout_by_question.append(
+            {
+                "question_id": str(q.id),
+                "question": q.text,
+                "evaluation_run_id": str(run.id),
+                **{k: h.get(k) for k in ("evaluated", "covered", "coverage", "accuracy", "macro_f1")},
+                "audit": {k: a.get(k) for k in ("sample_size", "labelled", "evaluated", "covered", "coverage", "accuracy", "accuracy_ci95", "accuracy_all", "accuracy_all_ci95")} if a else None,
+            }
+        )
         conf = h.get("confusion") or {}
         y_true += ["OK"] * (conf.get("tp", 0) + conf.get("fn", 0)) + ["BAD"] * (conf.get("tn", 0) + conf.get("fp", 0))
         y_pred += ["OK"] * conf.get("tp", 0) + ["BAD"] * conf.get("fn", 0) + ["BAD"] * conf.get("tn", 0) + ["OK"] * conf.get("fp", 0)

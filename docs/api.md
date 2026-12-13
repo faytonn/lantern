@@ -80,6 +80,8 @@ Base path: `/api/v1`. Interactive documentation: `/api/docs` (Swagger UI) and `/
 | GET | `/projects/{pid}/evaluations[/{id}[/results]]` | runs, metrics, per-answer results |
 | GET | `/projects/{pid}/questions/{qid}/predictions` | latest predictions, column-oriented |
 | GET | `/projects/{pid}/review-queue?question_id=` | active-learning ranking with reasons |
+| POST | `/projects/{pid}/questions/{qid}/audit-samples` | draw a random audit sample of unlabelled answers (`size`, optional `seed`) |
+| GET | `/projects/{pid}/questions/{qid}/audit-samples/latest` | sample items with labels + its unbiased accuracy estimate (95% Wilson CI) |
 | GET | `/projects/{pid}/stats/overview` | totals, breakdowns, confidence histogram, holdout, agreement (Cohen, Fleiss), activity |
 | GET | `/projects/{pid}/systems?question_ids=&language=` | score and validation level per answer-generating system |
 

@@ -151,6 +151,10 @@ function QualitySection({ o, latestRun, questionLabel }: { o: Overview; latestRu
       )}
       <div className="mt-4">
         <div className="mb-1 text-[11.5px] font-medium text-muted">Per question (latest run of each)</div>
+        <p className="mb-2 text-[11.5px] text-muted">
+          Leave-one-out tests on the answers you chose to label, which are often whole clusters and the easy cases, so it runs optimistic. The <b>random audit</b> columns score
+          a uniformly random sample of answers nobody had labelled (Review queue → Random audit): that is the estimate to trust.
+        </p>
         {o.holdout.by_question.length === 0 ? (
           <div className="text-[12px] text-faint">No evaluated questions.</div>
         ) : (
@@ -164,6 +168,8 @@ function QualitySection({ o, latestRun, questionLabel }: { o: Overview; latestRu
                   <th className="px-2 text-right font-medium">Coverage</th>
                   <th className="px-2 text-right font-medium" title="over covered">Accuracy</th>
                   <th className="px-2 text-right font-medium">Macro F1</th>
+                  <th className="px-2 text-right font-medium" title="random audit sample: labelled / drawn">Audit n</th>
+                  <th className="px-2 text-right font-medium" title="random audit: accuracy with uncertain counted wrong, 95% Wilson interval">Audit accuracy</th>
                 </tr>
               </thead>
               <tbody>
@@ -177,6 +183,16 @@ function QualitySection({ o, latestRun, questionLabel }: { o: Overview; latestRu
                     <td className="tabular px-2 text-right font-mono" title={`${q.covered} of ${q.evaluated}`}>{pct(q.coverage)}</td>
                     <td className="tabular px-2 text-right font-mono" title={`over ${q.covered} covered`}>{num(q.accuracy)}</td>
                     <td className="tabular px-2 text-right font-mono">{num(q.macro_f1)}</td>
+                    <td className="tabular px-2 text-right font-mono">{q.audit ? `${q.audit.labelled ?? 0}/${q.audit.sample_size}` : "—"}</td>
+                    <td className="tabular px-2 text-right font-mono" title={q.audit?.accuracy_all_ci95 ? `95% CI ${pct(q.audit.accuracy_all_ci95[0])}–${pct(q.audit.accuracy_all_ci95[1])}` : undefined}>
+                      {q.audit && q.audit.accuracy_all != null ? (
+                        <>
+                          {pct(q.audit.accuracy_all)} <span className="text-muted">[{pct(q.audit.accuracy_all_ci95?.[0] ?? null)}–{pct(q.audit.accuracy_all_ci95?.[1] ?? null)}]</span>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

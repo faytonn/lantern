@@ -304,6 +304,26 @@ class EvaluationRun(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class AuditSample(Base):
+    """A uniformly random sample of answers that had no human label when it was drawn.
+
+    Labelling it gives an unbiased estimate of prediction accuracy on the unlabelled population, unlike
+    leave-one-out on hand-picked (often cluster-labelled, homogeneous) answers.
+    """
+
+    __tablename__ = "audit_samples"
+    __table_args__ = (Index("ix_audit_samples_question", "question_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    question_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("questions.id", ondelete="CASCADE"), nullable=False)
+    answer_ids: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False)
+    population: Mapped[int] = mapped_column(Integer, nullable=False)
+    seed: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created()
+
+
 class EvaluationResult(Base):
     __tablename__ = "evaluation_results"
     __table_args__ = (

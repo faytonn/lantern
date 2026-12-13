@@ -53,6 +53,18 @@ def binary_report(y_true: Sequence[str], y_pred: Sequence[str | None], positive:
     }
 
 
+def wilson_interval(successes: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
+    """95% Wilson score interval for a proportion. Better than p ± 1.96·sqrt(p(1-p)/n) for small n or p near 0/1:
+    it never leaves [0, 1] and does not collapse to a zero-width interval when all answers are right."""
+    if n == 0:
+        return None
+    p = successes / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / denom
+    return round(max(0.0, centre - half), 4), round(min(1.0, centre + half), 4)
+
+
 def calibration(confidences: Sequence[float], correct: Sequence[bool], bins: int = 5) -> list[dict]:
     """Accuracy per confidence bin (only covered predictions). Well calibrated: accuracy ~ mean confidence."""
     edges = np.linspace(0.5, 1.0, bins + 1)

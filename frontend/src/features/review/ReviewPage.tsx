@@ -4,13 +4,14 @@ import { Check, CircleHelp, SkipForward, Undo2, X, ArrowLeft } from "lucide-reac
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
 
-import { Badge, Button, EmptyState, ErrorState, Kbd, LabelChip, LoadingBlock, Select, Textarea, cx } from "@/components/ui";
+import { Badge, Button, EmptyState, ErrorState, Kbd, LabelChip, LoadingBlock, Select, Tabs, Textarea, cx } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { useAnnotate, useQuestions, useReviewQueue, useUndo } from "@/hooks/queries";
 import { api, errorMessage } from "@/services/api";
 import type { AnswerDetail, Label, Project, ReviewItem } from "@/types/api";
 
 import { reasonText } from "../explorer/Inspector";
+import { AuditPanel } from "./AuditPanel";
 
 const DASH = "—";
 const f2 = (v: number | null | undefined) => (v === null || v === undefined ? DASH : v.toFixed(2));
@@ -22,6 +23,9 @@ export default function ReviewPage() {
   const toast = useToast();
   const questions = useQuestions(pid);
   const [qid, setQid] = useState("");
+  const [mode, setMode] = useState<"active" | "audit">("active");
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   const questionId = qid || questions.data?.[0]?.id;
   const queue = useReviewQueue(pid, questionId);
   const annotate = useAnnotate(pid);
@@ -113,6 +117,7 @@ export default function ReviewPage() {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       if (e.altKey || e.metaKey) return;
+      if (modeRef.current !== "active") return; // the audit panel has its own keys
       const h = latest.current;
       if (e.ctrlKey) {
         if (e.key.toLowerCase() === "z") {
@@ -149,6 +154,14 @@ export default function ReviewPage() {
               </option>
             ))}
           </Select>
+          <Tabs
+            value={mode}
+            onChange={setMode}
+            items={[
+              { value: "active", label: "Active learning" },
+              { value: "audit", label: "Random audit" },
+            ]}
+          />
           <span className="tabular ml-auto text-[12px] text-muted">
             {reviewed} reviewed this session · candidates remaining {queue.data ? queue.data.candidates : DASH}
           </span>
@@ -162,7 +175,9 @@ export default function ReviewPage() {
         </div>
       </div>
 
-      {questions.isLoading || (queue.isLoading && !!questionId) ? (
+      {mode === "audit" && questionId ? (
+        <AuditPanel pid={pid} questionId={questionId} canAnnotate={canAnnotate} />
+      ) : questions.isLoading || (queue.isLoading && !!questionId) ? (
         <LoadingBlock label="Loading queue" />
       ) : questions.isError ? (
         <ErrorState error={questions.error} retry={() => questions.refetch()} />
