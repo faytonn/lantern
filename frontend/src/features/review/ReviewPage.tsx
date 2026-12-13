@@ -166,7 +166,7 @@ export default function ReviewPage() {
             {reviewed} reviewed this session · candidates remaining {queue.data ? queue.data.candidates : DASH}
           </span>
         </div>
-        <div className="text-[12px] text-muted">
+        <div className={cx("text-[12px] text-muted", mode === "audit" && "hidden")}>
           Ranked by uncertainty, neighbour conflict, outlier status and how many similar unlabelled answers a label would inform
           {Object.keys(weights).length > 0 && (
             <span className="text-faint"> (weights: {Object.entries(weights).map(([k, v]) => `${k} ${v}`).join(" · ")})</span>
