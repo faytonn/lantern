@@ -1,0 +1,74 @@
+# Lantern: docker compose up --build   ->  http://localhost:8080
+name: lantern
+
+# One backend image, built once (by the api service) and reused by migrate and worker.
+x-backend: &backend
+  image: lantern-backend:local
+  pull_policy: never
+  env_file: .env
+  environment:
+    LANTERN_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-lantern}:${POSTGRES_PASSWORD:-lantern}@db:5432/${POSTGRES_DB:-lantern}
+  volumes:
+    - models:/models
+    - uploads:/data/uploads
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lantern}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lantern}
+      POSTGRES_DB: ${POSTGRES_DB:-lantern}
+    ports:
+      - "${DB_PORT:-5434}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${API_PORT:-8000}:8000"
+    restart: unless-stopped
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.workers.runner"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+  web:
+    build:
+      context: frontend
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  models:
+  uploads:
