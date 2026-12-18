@@ -53,7 +53,9 @@ export const ScatterCanvas = forwardRef<ScatterHandle, Props>(function ScatterCa
     const bx = new Float32Array(n);
     const by = new Float32Array(n);
     if (!size.w || !size.h || !n) return { bx, by };
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    // Coordinates arrive in [-1, 1]. Fitting that box (not the data's own bounds) keeps the server's scale:
+    // a group of near-identical answers stays a compact group instead of being stretched across the plot.
+    let minX = -1, maxX = 1, minY = -1, maxY = 1;
     for (let i = 0; i < n; i++) {
       minX = Math.min(minX, points.x[i]); maxX = Math.max(maxX, points.x[i]);
       minY = Math.min(minY, points.y[i]); maxY = Math.max(maxY, points.y[i]);
@@ -67,6 +69,20 @@ export const ScatterCanvas = forwardRef<ScatterHandle, Props>(function ScatterCa
     }
     return { bx, by, toBase: (x: number, y: number) => [ox + (x - minX) * s, size.h - (oy + (y - minY) * s)] as const };
   }, [points, n, size.w, size.h]);
+
+  // Answers typed identically by several people share one position. Draw that stack as one bigger square
+  // so 20 identical answers do not look like a single dot.
+  const stack = useMemo(() => {
+    const counts = new Map<string, number>();
+    const keys: string[] = new Array(n);
+    for (let i = 0; i < n; i++) {
+      keys[i] = `${points.x[i].toFixed(5)},${points.y[i].toFixed(5)}`;
+      counts.set(keys[i], (counts.get(keys[i]) ?? 0) + 1);
+    }
+    const scale = new Float32Array(n);
+    for (let i = 0; i < n; i++) scale[i] = Math.min(2.4, 1 + 0.4 * Math.log2(counts.get(keys[i])!));
+    return scale;
+  }, [points, n]);
 
   const tree = useMemo<Quadtree<number>>(
     () => quadtree<number>().x((i) => base.bx[i]).y((i) => base.by[i]).addAll(Array.from({ length: n }, (_, i) => i)),
@@ -119,7 +135,7 @@ export const ScatterCanvas = forwardRef<ScatterHandle, Props>(function ScatterCa
     }
     screen.current = { sx, sy };
     // r = half the side of a square point
-    const baseR = n > 6000 ? 1.8 : n > 2500 ? 2.3 : 3;
+    const baseR = n > 6000 ? 1.8 : n > 2500 ? 2.3 : n > 600 ? 3 : 4;
     const r = Math.min(8, baseR * Math.sqrt(Math.min(t.k, 9)));
     const inView = (i: number) => sx[i] > -10 && sx[i] < size.w + 10 && sy[i] > -10 && sy[i] < size.h + 10;
 
@@ -131,7 +147,8 @@ export const ScatterCanvas = forwardRef<ScatterHandle, Props>(function ScatterCa
           if (!visible[i] || !inView(i)) continue;
           const isDim = highlight ? !highlight[i] : false;
           if (isDim !== dim) continue;
-          ctx.rect(sx[i] - r, sy[i] - r, 2 * r, 2 * r);
+          const ri = r * stack[i];
+          ctx.rect(sx[i] - ri, sy[i] - ri, 2 * ri, 2 * ri);
           any = true;
         }
         if (!any) continue;
@@ -153,9 +170,9 @@ export const ScatterCanvas = forwardRef<ScatterHandle, Props>(function ScatterCa
 
     if (selected.size) {
       ctx.beginPath();
-      const o = r + 2.5;
       for (const i of selected) {
         if (!visible[i] || !inView(i)) continue;
+        const o = r * stack[i] + 2.5;
         ctx.rect(sx[i] - o, sy[i] - o, 2 * o, 2 * o);
       }
       ctx.strokeStyle = pal.selected;
@@ -163,7 +180,7 @@ export const ScatterCanvas = forwardRef<ScatterHandle, Props>(function ScatterCa
       ctx.stroke();
     }
     if (focused !== null && focused < n) {
-      const o = r + 5;
+      const o = r * stack[focused] + 5;
       ctx.strokeStyle = pal.ink;
       ctx.lineWidth = 2;
       ctx.strokeRect(sx[focused] - o, sy[focused] - o, 2 * o, 2 * o);
@@ -197,7 +214,7 @@ export const ScatterCanvas = forwardRef<ScatterHandle, Props>(function ScatterCa
         ctx.fillText(label, x, y + 0.5);
       }
     }
-  }, [base, batches, n, size, visible, highlight, selected, focused, pal, clusterLabels]);
+  }, [base, batches, stack, n, size, visible, highlight, selected, focused, pal, clusterLabels]);
 
   const schedule = useCallback(() => {
     cancelAnimationFrame(frame.current);

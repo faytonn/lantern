@@ -73,7 +73,7 @@ export function Sidebar(props: Props) {
                   className={cx("w-full px-2 py-1.5 text-left transition-colors", active ? "bg-ink text-on-ink [&_*]:text-on-ink" : "hover:bg-surface-2")}
                 >
                   <div className="flex items-start gap-1.5">
-                    <span className="mt-px font-mono text-[10.5px] text-faint uppercase">{q.language}</span>
+                    <span data-lang={q.language} className="lang-tag mt-px font-mono text-[10.5px] font-semibold text-faint uppercase">{q.language}</span>
                     <span className={cx("line-clamp-2 flex-1 text-[12.5px] leading-snug", active && "font-medium")}>{plainQuestion(q)}</span>
                   </div>
                   <div className="mt-1 flex items-center gap-2 pl-5">
@@ -127,7 +127,7 @@ export function Sidebar(props: Props) {
           <Select value={props.active?.id ?? ""} onChange={(e) => props.onProjection(e.target.value)} aria-label="Projection version">
             {props.projections.map((p) => (
               <option key={p.id} value={p.id} disabled={p.status !== "completed"}>
-                v{p.version} · {p.algorithm.toUpperCase()} · seed {p.random_seed}
+                v{p.version} · {algorithmLabel(p)} · seed {p.random_seed}
                 {p.status !== "completed" ? ` (${p.status})` : ""}
               </option>
             ))}
@@ -524,4 +524,10 @@ function NewProjectionDialog({ open, onOpenChange, pid, scope, current, onCreate
 
 export function sameSet(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((x) => b.includes(x));
+}
+
+/** The algorithm that actually ran: a UMAP request on very few distinct answers falls back to PCA. */
+export function algorithmLabel(p: { algorithm: string; parameters?: Record<string, unknown> }): string {
+  const used = p.parameters?.algorithm_used;
+  return typeof used === "string" && used !== p.algorithm ? `${used.toUpperCase()} (${p.algorithm.toUpperCase()} requested)` : p.algorithm.toUpperCase();
 }

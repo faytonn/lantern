@@ -20,13 +20,16 @@ export function QuestionText({ question, className }: { question: Pick<Question,
         : null,
     [question.text, question.text_format],
   );
+  // With a title, the title carries the heading style and the body reads as normal text (long stories stay
+  // readable and scroll instead of filling the panel).
+  const body = question.title ? "mt-1.5 max-h-44 overflow-y-auto scroll-thin text-[13px] leading-[1.5] font-normal tracking-normal text-muted" : undefined;
   return (
     <div className={className}>
       {question.title && <div className="font-semibold">{question.title}</div>}
       {html !== null ? (
-        <div className={cx("question-html", question.title && "mt-0.5 font-normal")} dangerouslySetInnerHTML={{ __html: html }} />
+        <div className={cx("question-html", body)} dangerouslySetInnerHTML={{ __html: html }} />
       ) : (
-        <div className={cx(question.title && "mt-0.5 font-normal")}>{question.text}</div>
+        <div className={cx("whitespace-pre-line", body)}>{question.text}</div>
       )}
     </div>
   );

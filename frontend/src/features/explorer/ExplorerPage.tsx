@@ -30,7 +30,7 @@ import {
   type SelectOp,
 } from "./model";
 import { ScatterCanvas, type ScatterHandle, type Tool } from "./ScatterCanvas";
-import { sameSet, Sidebar } from "./Sidebar";
+import { algorithmLabel, sameSet, Sidebar } from "./Sidebar";
 
 export default function ExplorerPage() {
   const project = useOutletContext<Project>();
@@ -323,7 +323,7 @@ export default function ExplorerPage() {
   return (
     <div ref={workspace} className="flex h-full flex-col bg-bg">
       <Group orientation="horizontal" className="min-h-0 flex-1">
-        <Panel id="left" defaultSize="264px" minSize="200px" maxSize="420px" collapsible collapsedSize="0px" className="bg-surface">
+        <Panel id="left" defaultSize="264px" minSize="200px" maxSize="420px" collapsible collapsedSize="0px" className="app-sidebar bg-surface">
           <Sidebar
             pid={pid}
             questions={questions.data}
@@ -466,7 +466,7 @@ export default function ExplorerPage() {
           </div>
         </Panel>
         <Separator />
-        <Panel id="right" defaultSize="340px" minSize="260px" maxSize="560px" className="bg-surface">
+        <Panel id="right" defaultSize="340px" minSize="260px" maxSize="560px" className="app-inspector bg-surface">
           {pts && active ? (
             <Inspector
               pid={pid}
@@ -494,7 +494,7 @@ export default function ExplorerPage() {
       </Group>
 
       {/* status bar */}
-      <footer className="flex h-[30px] shrink-0 items-center gap-6 border-t-2 border-ink bg-surface px-4 font-mono text-[10.5px] tracking-[0.06em] uppercase">
+      <footer className="app-statusbar flex h-[30px] shrink-0 items-center gap-6 border-t-2 border-ink bg-surface px-4 font-mono text-[10.5px] tracking-[0.06em] uppercase">
         <span className="tabular">{total.toLocaleString()} answers</span>
         {visibleCount !== total && <span className="tabular">{visibleCount.toLocaleString()} visible</span>}
         <span className="tabular">{selected.size.toLocaleString()} selected</span>
@@ -511,12 +511,12 @@ export default function ExplorerPage() {
             <span>no predictions yet</span>
           )}
         </span>
-        <span className="ml-auto truncate text-muted">{active ? `${active.embedding_model.split("/").pop()} · ${active.algorithm} v${active.version}` : ""}</span>
+        <span className="ml-auto truncate text-muted">{active ? `${active.embedding_model.split("/").pop()} · ${algorithmLabel(active)} v${active.version}` : ""}</span>
         <span className={cx("flex items-center gap-1.5", active ? "text-ok" : "text-muted")}>
           <span className={cx("size-1.5", active ? "bg-ok" : "bg-faint")} /> {active ? "model ready" : "no model"}
         </span>
       </footer>
-      <div className="flex h-[26px] shrink-0 items-center gap-x-4 overflow-hidden border-t border-line bg-surface-2 px-4 font-mono text-[10.5px]" aria-label="Keyboard shortcuts">
+      <div className="app-keybar flex h-[26px] shrink-0 items-center gap-x-4 overflow-hidden border-t border-line bg-surface-2 px-4 font-mono text-[10.5px]" aria-label="Keyboard shortcuts">
         {KEYS.map(([k, v]) => (
           <span key={k} className="flex shrink-0 items-center gap-1.5">
             <Kbd>{k}</Kbd>

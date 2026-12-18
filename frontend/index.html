@@ -9,8 +9,11 @@
     <script>
       try {
         const t = localStorage.getItem("lantern.theme");
+        const saved = localStorage.getItem("lantern.palette");
+        const p = ["terracotta", "dusk", "studio"].includes(saved) ? saved : "terracotta"; // keep in sync with PALETTES
         const dark = t === "dark"; // light is the default identity; dark is opt-in
         document.documentElement.classList.toggle("dark", dark);
+        document.documentElement.dataset.palette = p;
       } catch {}
     </script>
   </head>
