@@ -33,7 +33,7 @@ Lantern helps researchers and evaluators judge thousands of free-text answers at
 Requirements: Docker with Compose v2, about 4 GB free disk (the backend image contains CPU PyTorch).
 
 ```bash
-git clone <this repository> lantern && cd lantern
+git clone https://github.com/faytonn/lantern.git && cd lantern
 cp .env.example .env
 # set LANTERN_JWT_SECRET to a long random string:
 python -c "import secrets; print(secrets.token_urlsafe(48))"
