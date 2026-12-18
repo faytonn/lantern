@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.api.deps import DB, Annotator, CurrentUser, Owner, Viewer
 from app.core.errors import ConflictError, NotFoundError, ValidationFailed
+from app.core.text import embedding_text
 from app.models import (
     Answer,
     DatasetImport,
@@ -154,7 +155,7 @@ def semantic_search(body: SemanticSearchRequest, access: Viewer, db: DB) -> list
     """Embed a free-text query with the chosen model and return the most similar answers."""
     model = _check_model(body.model)
     qids = _project_question_ids(db, access.project.id, body.question_ids)
-    vector = get_encoder(model).encode([body.query])[0]
+    vector = get_encoder(model).encode([embedding_text(body.query)])[0]
     return _neighbours(db, vector, model, qids, body.k)
 
 

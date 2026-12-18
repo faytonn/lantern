@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.text import content_hash
+from app.core.text import content_hash, embedding_text
 from app.models import Answer, Embedding, Question
 from app.services.embeddings.encoders import get_encoder
 
@@ -55,9 +55,11 @@ def generate_embeddings(
         query = query.where(Answer.question_id.in_(list(question_ids)))
     rows = session.execute(query).all()
 
+    # The model sees the cleaned text (see embedding_text); the hash covers exactly that input.
+    cleaned = [(answer_id, embedding_text(text), stored_hash) for answer_id, text, stored_hash in rows]
     todo = [
         (answer_id, text, content_hash(model_name, text))
-        for answer_id, text, stored_hash in rows
+        for answer_id, text, stored_hash in cleaned
         if force or stored_hash != content_hash(model_name, text)
     ]
     total = len(rows)

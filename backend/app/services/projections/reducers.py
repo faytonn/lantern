@@ -38,29 +38,58 @@ def umap_stability_kwargs() -> dict[str, Any]:
     return {"compatibility_layout": True} if "compatibility_layout" in inspect.signature(umap.UMAP).parameters else {}
 
 
-def _normalise_coordinates(coords: np.ndarray) -> np.ndarray:
-    """Centre on the origin and scale so the largest absolute coordinate is 1. Shape is preserved."""
+# Below this many distinct answers UMAP has too few neighbours to learn a shape: it breaks near-identical
+# answers into separate islands and pushes them to the edges. PCA keeps real distances instead.
+UMAP_MIN_POINTS = 100
+
+# PCA coordinates are in cosine-space units (unit vectors). A spread smaller than this is not magnified to
+# fill the plot, so a set of near-identical answers stays one compact group in the middle.
+PCA_MIN_SCALE = 0.35
+
+
+def _normalise_coordinates(coords: np.ndarray, min_scale: float = 0.0) -> np.ndarray:
+    """Centre on the origin and scale so the largest absolute coordinate is 1 (or less, when the spread is
+    below min_scale). Shape is preserved."""
     coords = coords - coords.mean(axis=0, keepdims=True)
-    scale = float(np.abs(coords).max()) or 1.0
+    scale = max(float(np.abs(coords).max()), min_scale) or 1.0
     return (coords / scale).astype(np.float64)
 
 
 def reduce_to_2d(matrix: np.ndarray, algorithm: str, params: dict[str, Any], seed: int) -> tuple[np.ndarray, dict]:
-    """Return (n, 2) coordinates and the parameters actually used (small inputs clamp some of them)."""
-    n = matrix.shape[0]
+    """Return (n, 2) coordinates and the parameters actually used (small inputs clamp some of them).
+
+    Identical vectors (the same answer typed by several people) are reduced once and share a position.
+    Many exact duplicates make UMAP and t-SNE see distance-0 neighbourhoods and split the data into
+    disconnected islands."""
     used = dict(params)
-    if n == 0:
+    if matrix.shape[0] == 0:
         return np.zeros((0, 2)), used
+    unique, inverse = np.unique(np.round(matrix, 6), axis=0, return_inverse=True)
+    inverse = np.asarray(inverse).reshape(-1)
+    used["distinct_points"] = int(unique.shape[0])
+    coords = _reduce_unique(unique, algorithm, params, seed, used)
+    return coords[inverse], used
+
+
+def _reduce_unique(matrix: np.ndarray, algorithm: str, params: dict[str, Any], seed: int, used: dict) -> np.ndarray:
+    n = matrix.shape[0]
     if n < 3:
         coords = np.zeros((n, 2))
         coords[:, 0] = np.linspace(-0.5, 0.5, n) if n > 1 else 0
-        used["note"] = "fewer than 3 points; placed on a line"
-        return coords, used
+        used["note"] = "fewer than 3 distinct points; placed on a line"
+        return coords
 
+    min_scale = 0.0
+    if algorithm == "umap" and n < UMAP_MIN_POINTS:
+        algorithm = "pca"
+        used["algorithm_used"] = "pca"
+        used["note"] = f"only {n} distinct answers (UMAP needs {UMAP_MIN_POINTS}+); PCA used instead"
     if algorithm == "pca":
         from sklearn.decomposition import PCA
 
-        coords = PCA(n_components=2, whiten=bool(params.get("whiten")), random_state=seed).fit_transform(matrix)
+        whiten = bool(params.get("whiten"))
+        coords = PCA(n_components=2, whiten=whiten, random_state=seed).fit_transform(matrix)
+        min_scale = 0.0 if whiten else PCA_MIN_SCALE
     elif algorithm == "tsne":
         from sklearn.manifold import TSNE
 
@@ -81,27 +110,21 @@ def reduce_to_2d(matrix: np.ndarray, algorithm: str, params: dict[str, Any], see
 
         n_neighbors = int(min(params["n_neighbors"], n - 1))
         used["n_neighbors"] = n_neighbors
-        if n < 6:
-            from sklearn.decomposition import PCA
-
-            coords = PCA(n_components=2, random_state=seed).fit_transform(matrix)
-            used["note"] = "too few points for UMAP; PCA used instead"
-        else:
-            # random_state makes UMAP deterministic (it also disables its parallel optimisation).
-            reducer = umap.UMAP(
-                **umap_stability_kwargs(),
-                n_components=2,
-                n_neighbors=n_neighbors,
-                min_dist=float(params["min_dist"]),
-                metric=params["metric"],
-                random_state=seed,
-                n_jobs=1,  # a fixed random_state forces single-threaded optimisation anyway
-                init="spectral" if n > n_neighbors + 2 else "random",
-            )
-            coords = reducer.fit_transform(matrix)
+        # random_state makes UMAP deterministic (it also disables its parallel optimisation).
+        reducer = umap.UMAP(
+            **umap_stability_kwargs(),
+            n_components=2,
+            n_neighbors=n_neighbors,
+            min_dist=float(params["min_dist"]),
+            metric=params["metric"],
+            random_state=seed,
+            n_jobs=1,  # a fixed random_state forces single-threaded optimisation anyway
+            init="spectral" if n > n_neighbors + 2 else "random",
+        )
+        coords = reducer.fit_transform(matrix)
     else:
         raise ValueError(f"Unknown projection algorithm '{algorithm}'")
-    return _normalise_coordinates(np.asarray(coords)), used
+    return _normalise_coordinates(np.asarray(coords), min_scale)
 
 
 def projection_quality(matrix: np.ndarray, coords: np.ndarray, seed: int, k: int = 10, sample: int = 2000) -> dict:

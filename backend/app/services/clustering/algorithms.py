@@ -65,11 +65,42 @@ def _feature_space(matrix: np.ndarray, params: dict[str, Any], seed: int) -> np.
     return matrix  # unit vectors: euclidean distance is a monotone function of cosine distance
 
 
+# With few distinct answers (short-answer questions where most people typed the same thing) density
+# estimation has too little to work with: HDBSCAN put "başdadı" and "başdadır" (0.91 cosine) in different
+# clusters. Below this size, answers are grouped by a plain similarity threshold instead.
+SMALL_DISTINCT = 100
+SMALL_SIMILARITY = 0.75
+
+
+def _cluster_small(matrix: np.ndarray, used: dict[str, Any]) -> ClusterResult:
+    """Average-linkage grouping of distinct answers: a group's members are on average at least
+    SMALL_SIMILARITY cosine-similar. A group holding a single answer (counting duplicates) is noise (-1)."""
+    from sklearn.cluster import AgglomerativeClustering
+
+    unique, inverse, counts = np.unique(np.round(matrix, 6), axis=0, return_inverse=True, return_counts=True)
+    inverse = np.asarray(inverse).reshape(-1)
+    if unique.shape[0] < 2:
+        labels_u = np.zeros(unique.shape[0], dtype=int)
+    else:
+        labels_u = AgglomerativeClustering(
+            n_clusters=None, distance_threshold=1 - SMALL_SIMILARITY, linkage="average", metric="cosine"
+        ).fit_predict(unique)
+    sizes = np.bincount(labels_u, weights=counts)
+    keep = sorted((c for c in range(len(sizes)) if sizes[c] >= 2), key=lambda c: -sizes[c])
+    remap = {c: i for i, c in enumerate(keep)}  # largest group first, like HDBSCAN's numbering intent
+    labels = np.array([remap.get(int(labels_u[k]), -1) for k in inverse], dtype=int)
+    used["note"] = f"only {unique.shape[0]} distinct answers; grouped by similarity >= {SMALL_SIMILARITY} instead of HDBSCAN"
+    used["algorithm_used"] = "similarity-threshold"
+    return ClusterResult(labels, (labels >= 0).astype(float), used)
+
+
 def cluster(matrix: np.ndarray, algorithm: str, params: dict[str, Any], seed: int) -> ClusterResult:
     n = matrix.shape[0]
     used = dict(params)
     if n < 3:
         return ClusterResult(np.full(n, -1), np.zeros(n), used)
+    if algorithm == "hdbscan" and np.unique(np.round(matrix, 6), axis=0).shape[0] < SMALL_DISTINCT:
+        return _cluster_small(matrix, used)
     features = _feature_space(matrix, params, seed)
 
     if algorithm == "hdbscan":
